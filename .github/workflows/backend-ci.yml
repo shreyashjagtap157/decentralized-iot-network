@@ -42,11 +42,13 @@ jobs:
           cd backend-services
           python -m pytest -q
       - name: Security scan (Python)
+        if: always()
         continue-on-error: true
         run: |
           python -m pip install safety
           safety check --full-report
       - name: Secret scan (TruffleHog)
+        if: always()
         uses: trufflesecurity/trufflehog@v3.67.3
         with:
           scanArguments: --path backend-services --fail
