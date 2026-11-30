@@ -79,4 +79,4 @@ jobs:
         if: always()
         uses: trufflesecurity/trufflehog@v3.67.3
         with:
-          path: backend-services
+          path: .
