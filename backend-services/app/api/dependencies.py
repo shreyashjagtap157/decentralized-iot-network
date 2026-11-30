@@ -34,7 +34,7 @@ async def get_current_user(
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    payload = auth_service.verify_token(token, credentials_exception)
+    payload = auth_service.decode_token(token, credentials_exception)
     if payload.get("type") != "user":
         raise credentials_exception
 
