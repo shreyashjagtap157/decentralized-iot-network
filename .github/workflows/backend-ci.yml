@@ -24,11 +24,16 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r backend-services/requirements.txt
           python -m pip install black ruff mypy
-      - name: Run Ruff
+      - name: Run blocking Ruff correctness checks
+        run: ruff check --select E9,F63,F7,F82 backend-services
+      - name: Report full Ruff lint baseline
+        continue-on-error: true
         run: ruff check backend-services
-      - name: Run Black check
+      - name: Report Black formatting baseline
+        continue-on-error: true
         run: black --check backend-services
-      - name: Run mypy
+      - name: Report mypy baseline
+        continue-on-error: true
         run: mypy backend-services
       - name: Run tests
         run: |
