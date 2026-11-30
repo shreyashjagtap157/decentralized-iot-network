@@ -34,6 +34,11 @@ AsyncSessionLocal = async_sessionmaker(
     autoflush=False,
 )
 
+# Backward-compatible names retained for existing imports. Both aliases are
+# asynchronous: callers must use AsyncSession context management and await DB I/O.
+engine = async_engine
+SessionLocal = AsyncSessionLocal
+
 Base = declarative_base()
 
 class DeviceStatus(str, enum.Enum):
