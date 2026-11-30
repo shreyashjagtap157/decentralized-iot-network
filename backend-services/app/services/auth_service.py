@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 from typing import Optional
-from jose import JWTError, jwt
+import jwt
+from jwt import InvalidTokenError
 from passlib.context import CryptContext
 from app.core.config import settings
 
@@ -32,7 +33,7 @@ class AuthService:
             if not isinstance(payload, dict) or payload.get("sub") is None:
                 raise credentials_exception
             return payload
-        except JWTError:
+        except InvalidTokenError:
             raise credentials_exception
 
     def verify_token(self, token: str, credentials_exception):
