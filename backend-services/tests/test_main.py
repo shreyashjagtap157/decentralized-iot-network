@@ -63,8 +63,6 @@ def override_get_db():
     finally:
         db.close()
 
-app.dependency_overrides[get_db] = override_get_db
-
 # Mock Redis for testing
 @pytest.fixture(scope="module")
 def mock_redis():
@@ -73,12 +71,20 @@ def mock_redis():
         mock_redis.return_value = mock_client
         yield mock_client
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def client():
+    # Keep the legacy synchronous-user tests on their isolated SQLite DB
+    # without leaking this dependency override into async API test modules.
+    previous_overrides = app.dependency_overrides.copy()
+    app.dependency_overrides[get_db] = override_get_db
     Base.metadata.create_all(bind=engine)
-    with TestClient(app) as c:
-        yield c
-    Base.metadata.drop_all(bind=engine)
+    try:
+        with TestClient(app) as c:
+            yield c
+    finally:
+        Base.metadata.drop_all(bind=engine)
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
 
 @pytest.fixture
 def db_session():
