@@ -1,76 +1,63 @@
+from unittest.mock import AsyncMock, patch
 
+import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
 from app.main import app
+from app.schemas import NetworkUsageRequest
 
 client = TestClient(app)
+OWNER = "0x1234567890abcdef1234567890abcdef12345678"
+
+
+def register_device(payload):
+    with patch(
+        "app.api.devices.blockchain_service.register_device_on_chain",
+        new_callable=AsyncMock,
+    ):
+        return client.post("/api/v1/devices/register", json=payload)
+
+
+def device_payload(device_id):
+    return {
+        "device_id": device_id,
+        "device_type": "sensor",
+        "owner_address": OWNER,
+        "location_lat": 12.34,
+        "location_lng": 56.78,
+        "signature": "test-signature",
+    }
+
 
 def test_device_registration_success():
-    response = client.post("/devices/register", json={
-        "device_id": "dev-001",
-        "device_type": "sensor",
-        "owner_address": "0x1234567890abcdef1234567890abcdef12345678",
-        "location_lat": 12.34,
-        "location_lng": 56.78,
-        "signature": "somesignature"
-    })
-    assert response.status_code in (200, 201)
+    response = register_device(device_payload("dev-001"))
+    assert response.status_code == 200
     assert response.json()["device_id"] == "dev-001"
 
+
 def test_device_registration_duplicate_id():
-    payload = {
-        "device_id": "dev-dup",
-        "device_type": "sensor",
-        "owner_address": "0x1234567890abcdef1234567890abcdef12345678",
-        "location_lat": 12.34,
-        "location_lng": 56.78,
-        "signature": "sigdup"
-    }
-    client.post("/devices/register", json=payload)
-    response = client.post("/devices/register", json=payload)
-    assert response.status_code in (200, 201, 400)
+    payload = device_payload("dev-dup")
+    first = register_device(payload)
+    second = register_device(payload)
+    assert first.status_code == 200
+    assert second.status_code == 409
 
-def test_usage_recording_invalid_data():
-    # Register device first
-    device_payload = {
-        "device_id": "dev-usage",
-        "device_type": "sensor",
-        "owner_address": "0x1234567890abcdef1234567890abcdef12345678",
-        "location_lat": 12.34,
-        "location_lng": 56.78,
-        "signature": "somesignature"
-    }
-    client.post("/devices/register", json=device_payload)
-    # Invalid usage data (string instead of int)
-    usage_payload = {
-        "bytes_transmitted": "not-a-number",
-        "bytes_received": 100,
-        "connection_quality": 90,
-        "user_sessions": 2
-    }
-    response = client.post("/devices/usage", json=usage_payload)
-    assert response.status_code == 422
 
-def test_device_service_invalid_signature():
-    response = client.post("/devices/register", json={
-        "device_id": "dev-invalid-sig",
-        "device_type": "sensor",
-        "owner_address": "0x1234567890abcdef1234567890abcdef12345678",
-        "location_lat": 12.34,
-        "location_lng": 56.78,
-        "signature": "invalidsignature"
-    })
-    # Our test endpoint does not validate signature, so expect 201 or 400
-    assert response.status_code in (200, 201, 400, 422)
+def test_usage_endpoint_contract_and_payload_validation():
+    path = "/api/v1/devices/{device_id}/usage"
+    assert path in app.openapi()["paths"]
 
-def test_device_service_duplicate_registration():
-    payload = {
-        "device_id": "dev-duplicate",
-        "device_type": "sensor",
-        "owner_address": "0x1234567890abcdef1234567890abcdef12345678",
-        "location_lat": 12.34,
-        "location_lng": 56.78,
-        "signature": "validsignature"
-    }
-    client.post("/devices/register", json=payload)
-    response = client.post("/devices/register", json=payload)
-    assert response.status_code in (200, 201, 400)
+    with pytest.raises(ValidationError):
+        NetworkUsageRequest(
+            bytes_transmitted="not-a-number",
+            bytes_received=100,
+            connection_quality=90,
+            user_sessions=2,
+        )
+
+
+def test_device_registration_does_not_claim_signature_verification():
+    response = register_device(device_payload("dev-unverified-signature"))
+    assert response.status_code == 200
+    assert response.json()["device_id"] == "dev-unverified-signature"
