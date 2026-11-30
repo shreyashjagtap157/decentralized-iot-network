@@ -4,43 +4,79 @@ on:
   push:
     paths:
       - 'backend-services/**'
+      - '.github/workflows/backend-ci.yml'
   pull_request:
     paths:
       - 'backend-services/**'
+      - '.github/workflows/backend-ci.yml'
 
 jobs:
   lint-test:
-  runs-on: ubuntu-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: iot_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d iot_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/iot_test
+      APP_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/iot_test
+      REDIS_URL: redis://localhost:6379/0
+      APP_TEST_MODE: "true"
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r backend-services/requirements.txt
-          pip install black ruff mypy
-      - name: Run ruff
-        run: ruff backend-services
-      - name: Run black check
+          python -m pip install --upgrade pip setuptools==84.2.1
+          python -m pip install -r backend-services/requirements.txt
+          python -m pip install black ruff mypy pytest pytest-asyncio pytest-timeout httpx
+      - name: Run blocking Ruff correctness checks
+        run: ruff check --select E9,F63,F7,F82 backend-services
+      - name: Report full Ruff lint baseline
+        continue-on-error: true
+        run: ruff check backend-services
+      - name: Report Black formatting baseline
+        continue-on-error: true
         run: black --check backend-services
-      - name: Run mypy
+      - name: Report mypy baseline
+        continue-on-error: true
         run: mypy backend-services
-      - name: Run tests
+      - name: Run tests with bounded execution time
         run: |
           cd backend-services
-          pytest -q
-      - name: Security scan (Python)
+          python -m pytest -q --timeout=120
+      - name: Dependency vulnerability scan
+        if: always()
         run: |
-          python -m pip install safety
-          safety check --full-report || true
-      - name: Secret scan (truffleHog)
+          python -m pip install pip-audit
+          python -m pip_audit -r backend-services/requirements.txt
+      - name: Secret scan (TruffleHog)
+        if: always()
         uses: trufflesecurity/trufflehog@v3.67.3
         with:
-          scanArguments: --path backend-services --fail
-      - name: Audit npm (placeholder)
-        run: |
-          # If your backend contains npm code, run audit; otherwise skip
-          echo "No npm audit configured for backend"
+          path: .

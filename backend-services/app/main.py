@@ -220,7 +220,7 @@ logger.info(f"Connection Pool Config: {connection_pool_config}")
 
 
 # Patch MQTT service for test environment to avoid connection errors
-if os.environ.get("PYTEST_CURRENT_TEST"):
+if os.environ.get("APP_TEST_MODE") == "true" or os.environ.get("PYTEST_CURRENT_TEST"):
     async def _noop():
         pass
     mqtt_service.connect = _noop
@@ -257,6 +257,12 @@ async def shutdown_event():
             logger.error(f"Error shutting down capacity planner: {e}")
 
 
+@app.get("/")
+async def root():
+    """Return API identity and the canonical health endpoint."""
+    return {"message": "Decentralized IoT Network Backend API"}
+
+
 @app.get("/health")
 async def health_check():
     """
@@ -271,10 +277,10 @@ async def health_check():
     
     # Database check
     try:
+        from sqlalchemy import text
         from app.db.models import SessionLocal
-        db = SessionLocal()
-        db.execute("SELECT 1")
-        db.close()
+        async with SessionLocal() as db:
+            await db.execute(text("SELECT 1"))
         health_status["checks"]["database"] = {"status": "up"}
     except Exception as e:
         health_status["checks"]["database"] = {"status": "down", "error": str(e)}
