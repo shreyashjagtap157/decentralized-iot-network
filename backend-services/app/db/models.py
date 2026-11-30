@@ -1,6 +1,7 @@
 from sqlalchemy import Column, String, Float, DateTime, Integer, Boolean, Enum as SQLAlchemyEnum, ForeignKey
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base
+from sqlalchemy.pool import NullPool
 from datetime import datetime
 import enum
 import os
@@ -15,15 +16,22 @@ elif DATABASE_URL.startswith("postgres://"):
 else:
     ASYNC_DATABASE_URL = DATABASE_URL
 
-# Async engine with connection pooling
-async_engine = create_async_engine(
-    ASYNC_DATABASE_URL,
-    pool_size=20,
-    max_overflow=40,
-    pool_recycle=1800,
-    pool_pre_ping=True,
-    echo=False,  # Set True for SQL debugging
-)
+# Async engine. NullPool in test mode prevents connections from being reused
+# across the distinct event loops created by independent TestClient instances.
+_engine_options = {
+    "echo": False,  # Set True for SQL debugging
+}
+if os.getenv("APP_TEST_MODE") == "true":
+    _engine_options["poolclass"] = NullPool
+else:
+    _engine_options.update(
+        pool_size=20,
+        max_overflow=40,
+        pool_recycle=1800,
+        pool_pre_ping=True,
+    )
+
+async_engine = create_async_engine(ASYNC_DATABASE_URL, **_engine_options)
 
 # Async session factory
 AsyncSessionLocal = async_sessionmaker(
