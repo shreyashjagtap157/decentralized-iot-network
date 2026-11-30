@@ -31,7 +31,7 @@ def user_payload():
     suffix = uuid.uuid4().hex[:10]
     return {
         "username": f"reviewer-{suffix}",
-        "email": f"reviewer-{suffix}@example.test",
+        "email": f"reviewer-{suffix}@example.com",
         "password": "correct-horse-battery-123",
     }
 
