@@ -271,10 +271,10 @@ async def health_check():
     
     # Database check
     try:
+        from sqlalchemy import text
         from app.db.models import SessionLocal
-        db = SessionLocal()
-        db.execute("SELECT 1")
-        db.close()
+        async with SessionLocal() as db:
+            await db.execute(text("SELECT 1"))
         health_status["checks"]["database"] = {"status": "up"}
     except Exception as e:
         health_status["checks"]["database"] = {"status": "down", "error": str(e)}
