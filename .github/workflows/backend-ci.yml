@@ -35,10 +35,12 @@ jobs:
       - name: Report mypy baseline
         continue-on-error: true
         run: mypy backend-services
+      - name: Install test dependencies
+        run: python -m pip install pytest pytest-asyncio httpx
       - name: Run tests
         run: |
           cd backend-services
-          pytest -q
+          python -m pytest -q
       - name: Security scan (Python)
         continue-on-error: true
         run: |
