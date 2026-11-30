@@ -220,7 +220,7 @@ logger.info(f"Connection Pool Config: {connection_pool_config}")
 
 
 # Patch MQTT service for test environment to avoid connection errors
-if os.environ.get("PYTEST_CURRENT_TEST"):
+if os.environ.get("APP_TEST_MODE") == "true" or os.environ.get("PYTEST_CURRENT_TEST"):
     async def _noop():
         pass
     mqtt_service.connect = _noop
