@@ -257,6 +257,12 @@ async def shutdown_event():
             logger.error(f"Error shutting down capacity planner: {e}")
 
 
+@app.get("/")
+async def root():
+    """Return API identity and the canonical health endpoint."""
+    return {"message": "Decentralized IoT Network Backend API"}
+
+
 @app.get("/health")
 async def health_check():
     """
