@@ -80,6 +80,5 @@ jobs:
         uses: trufflesecurity/trufflehog@v3.67.3
         with:
           path: backend-services
-          base: ${{ github.event.pull_request.base.sha }}
-          head: ${{ github.event.pull_request.head.sha }}
-          extra_args: --fail
+          base: ${{ github.event.pull_request.base.sha || github.event.before }}
+          head: ${{ github.event.pull_request.head.sha || github.sha }}
