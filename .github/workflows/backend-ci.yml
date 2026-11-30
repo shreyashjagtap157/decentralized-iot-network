@@ -52,7 +52,7 @@ jobs:
           python-version: '3.11'
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
+          python -m pip install --upgrade pip setuptools==84.2.1
           python -m pip install -r backend-services/requirements.txt
           python -m pip install black ruff mypy pytest pytest-asyncio pytest-timeout httpx
       - name: Run blocking Ruff correctness checks
@@ -70,12 +70,11 @@ jobs:
         run: |
           cd backend-services
           python -m pytest -q --timeout=120
-      - name: Security scan (Python)
+      - name: Dependency vulnerability scan
         if: always()
-        continue-on-error: true
         run: |
-          python -m pip install safety
-          safety check --full-report
+          python -m pip install pip-audit
+          python -m pip_audit -r backend-services/requirements.txt
       - name: Secret scan (TruffleHog)
         if: always()
         uses: trufflesecurity/trufflehog@v3.67.3
