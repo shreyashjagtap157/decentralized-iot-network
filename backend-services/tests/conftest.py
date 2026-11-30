@@ -12,22 +12,30 @@ import pytest
 
 @pytest.fixture(scope="session", autouse=True)
 def provision_integration_database():
-    if not os.getenv("APP_TEST_DATABASE_URL"):
+    database_url = os.getenv("APP_TEST_DATABASE_URL")
+    if not database_url:
         yield
         return
 
-    from app.db.models import Base, async_engine
+    from sqlalchemy.ext.asyncio import create_async_engine
+    from sqlalchemy.pool import NullPool
 
-    async def create_schema():
-        async with async_engine.begin() as connection:
-            await connection.run_sync(Base.metadata.create_all)
-        await async_engine.dispose()
+    from app.db.models import Base
 
-    async def drop_schema():
-        async with async_engine.begin() as connection:
-            await connection.run_sync(Base.metadata.drop_all)
-        await async_engine.dispose()
+    async def apply_schema(create: bool):
+        # Use a short-lived NullPool engine for setup/teardown. Reusing the
+        # application's pooled engine across asyncio.run() and TestClient's
+        # event loop would bind asyncpg connections to the wrong loop.
+        engine = create_async_engine(database_url, poolclass=NullPool)
+        try:
+            async with engine.begin() as connection:
+                operation = (
+                    Base.metadata.create_all if create else Base.metadata.drop_all
+                )
+                await connection.run_sync(operation)
+        finally:
+            await engine.dispose()
 
-    asyncio.run(create_schema())
+    asyncio.run(apply_schema(create=True))
     yield
-    asyncio.run(drop_schema())
+    asyncio.run(apply_schema(create=False))
